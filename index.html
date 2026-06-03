@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sensör Monitörü</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: #070710; color: #e2e8f0;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  padding: 18px 14px 40px;
+  max-width: 480px; margin: 0 auto;
+  min-height: 100vh;
+}
+h1 { font-size: 22px; font-weight: 800; margin-bottom: 4px; }
+.sub { font-size: 11px; color: #4a4a6a; margin-bottom: 24px; }
+.card { background: #0e0e1a; border-radius: 18px; padding: 18px 20px 14px; margin-bottom: 14px; }
+.card-accel { border: 1px solid #00f5c422; }
+.card-gyro  { border: 1px solid #a78bfa22; }
+.card-gps   { border: 1px solid #fb923c22; }
+.card-title { font-family: monospace; font-size: 10px; letter-spacing: 4px; font-weight: 700; display: flex; align-items: center; gap: 8px; margin-bottom: 16px; }
+.dot { width: 7px; height: 7px; border-radius: 50%; margin-left: auto; animation: blink 1s infinite; }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.2} }
+.axis-row { display: flex; justify-content: space-between; margin-bottom: 4px; }
+.axis-label { font-family: monospace; font-size: 11px; color: #4a4a6a; letter-spacing: 2px; }
+.axis-value { font-family: monospace; font-size: 12px; }
+.bar-track { height: 4px; background: #1e1e38; border-radius: 2px; margin-bottom: 10px; overflow: hidden; }
+.bar-fill { height: 100%; border-radius: 2px; transition: width 80ms linear; width: 0%; }
+.gps-row { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid #1a1a2e; font-size: 12px; }
+.gps-label { color: #4a4a6a; }
+.gps-val { font-family: monospace; color: #fb923c; }
+.mag { font-family: monospace; font-size: 10px; color: #4a4a6a; text-align: right; margin-top: 6px; }
+
+/* Grafik */
+.spark-wrap { margin-top: 10px; position: relative; }
+canvas { width: 100%; height: 64px; display: block; border-radius: 8px; background: #0a0a18; }
+.spark-legend {
+  display: flex; gap: 12px; margin-top: 6px; justify-content: flex-end;
+}
+.leg-item { display: flex; align-items: center; gap: 4px; font-family: monospace; font-size: 10px; color: #4a4a6a; }
+.leg-dot { width: 8px; height: 2px; border-radius: 1px; }
+
+/* Başlat ekranı */
+#start-screen {
+  position: fixed; inset: 0;
+  background: #070710;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  gap: 20px; z-index: 999; padding: 40px;
+}
+#start-screen h2 { font-size: 28px; font-weight: 800; text-align: center; }
+#start-screen p { font-size: 13px; color: #4a4a6a; text-align: center; line-height: 1.7; }
+#start-btn {
+  background: linear-gradient(135deg, #00f5c4, #a78bfa);
+  border: none; border-radius: 16px;
+  padding: 18px 40px;
+  font-size: 16px; font-weight: 700; font-family: monospace;
+  letter-spacing: 3px; color: #070710;
+  cursor: pointer; width: 100%;
+  box-shadow: 0 0 30px #00f5c444;
+}
+#status { font-family: monospace; font-size: 11px; color: #4a4a6a; text-align: center; min-height: 20px; }
+</style>
+</head>
+<body>
+
+<div id="start-screen">
+  <div style="font-size:48px">📡</div>
+  <h2>Sensör Monitörü</h2>
+  <p>İvmeölçer, jiroskop ve GPS verilerini gerçek zamanlı görmek için aşağıdaki butona dokun.</p>
+  <button id="start-btn" onclick="başlat()">[ BAŞLAT ]</button>
+  <div id="status"></div>
+</div>
+
+<div style="font-family:monospace;font-size:9px;letter-spacing:5px;color:#4a4a6a;margin-bottom:4px">GERÇEK ZAMANLI</div>
+<h1>📡 Sensör Monitörü</h1>
+<p class="sub">Telefonun gerçek sensör verilerini gösterir</p>
+
+<!-- İvmeölçer -->
+<div class="card card-accel">
+  <div class="card-title" style="color:#00f5c4">
+    ⚡ İVMEÖLÇER
+    <span style="font-size:9px;color:#4a4a6a;border:1px solid #00f5c433;border-radius:99px;padding:2px 7px">m/s²</span>
+    <div class="dot" style="background:#00f5c4;box-shadow:0 0 6px #00f5c4"></div>
+  </div>
+  <div class="axis-row"><span class="axis-label">X  YAN</span><span class="axis-value" style="color:#00f5c4" id="ax">—</span></div>
+  <div class="bar-track"><div class="bar-fill" id="bax" style="background:linear-gradient(90deg,#00f5c488,#00f5c4)"></div></div>
+  <div class="axis-row"><span class="axis-label">Y  ÖN-ARKA</span><span class="axis-value" style="color:#00f5c4" id="ay">—</span></div>
+  <div class="bar-track"><div class="bar-fill" id="bay" style="background:linear-gradient(90deg,#00f5c488,#00f5c4)"></div></div>
+  <div class="axis-row"><span class="axis-label">Z  YUKARI-AŞAĞI</span><span class="axis-value" style="color:#00f5c4" id="az">—</span></div>
+  <div class="bar-track"><div class="bar-fill" id="baz" style="background:linear-gradient(90deg,#00f5c488,#00f5c4)"></div></div>
+  <div class="spark-wrap">
+    <canvas id="ca"></canvas>
+    <div class="spark-legend">
+      <div class="leg-item"><div class="leg-dot" style="background:#00f5c4"></div>X</div>
+      <div class="leg-item"><div class="leg-dot" style="background:#00bfff"></div>Y</div>
+      <div class="leg-item"><div class="leg-dot" style="background:#00ff88"></div>Z</div>
+    </div>
+  </div>
+  <div class="mag" id="amag">|a| = — m/s²</div>
+</div>
+
+<!-- Jiroskop -->
+<div class="card card-gyro">
+  <div class="card-title" style="color:#a78bfa">
+    🌀 JİROSKOP
+    <span style="font-size:9px;color:#4a4a6a;border:1px solid #a78bfa33;border-radius:99px;padding:2px 7px">°/s</span>
+    <div class="dot" style="background:#a78bfa;box-shadow:0 0 6px #a78bfa"></div>
+  </div>
+  <div class="axis-row"><span class="axis-label">α  Z DÖNÜŞ</span><span class="axis-value" style="color:#a78bfa" id="gx">—</span></div>
+  <div class="bar-track"><div class="bar-fill" id="bgx" style="background:linear-gradient(90deg,#a78bfa88,#a78bfa)"></div></div>
+  <div class="axis-row"><span class="axis-label">β  X DÖNÜŞ</span><span class="axis-value" style="color:#a78bfa" id="gy">—</span></div>
+  <div class="bar-track"><div class="bar-fill" id="bgy" style="background:linear-gradient(90deg,#a78bfa88,#a78bfa)"></div></div>
+  <div class="axis-row"><span class="axis-label">γ  Y DÖNÜŞ</span><span class="axis-value" style="color:#a78bfa" id="gz">—</span></div>
+  <div class="bar-track"><div class="bar-fill" id="bgz" style="background:linear-gradient(90deg,#a78bfa88,#a78bfa)"></div></div>
+  <div class="spark-wrap">
+    <canvas id="cg"></canvas>
+    <div class="spark-legend">
+      <div class="leg-item"><div class="leg-dot" style="background:#a78bfa"></div>α</div>
+      <div class="leg-item"><div class="leg-dot" style="background:#e879f9"></div>β</div>
+      <div class="leg-item"><div class="leg-dot" style="background:#f472b6"></div>γ</div>
+    </div>
+  </div>
+</div>
+
+<!-- GPS -->
+<div class="card card-gps">
+  <div class="card-title" style="color:#fb923c">
+    📍 GPS / KONUM
+    <div class="dot" style="background:#fb923c;box-shadow:0 0 6px #fb923c"></div>
+  </div>
+  <div id="gps-content">
+    <div style="font-family:monospace;font-size:12px;color:#4a4a6a">Bekleniyor...</div>
+  </div>
+</div>
+
+<script>
+// ── 3 Eksenli Sparkline ───────────────────────────────────
+function Spark3(canvasId, colors) {
+  this.el  = document.getElementById(canvasId);
+  this.ctx = this.el.getContext('2d');
+  this.colors = colors; // [colX, colY, colZ]
+  this.dataX = []; this.dataY = []; this.dataZ = [];
+  this.N = 80;
+  var dpr = window.devicePixelRatio || 1;
+  this.el.width  = (this.el.offsetWidth || 300) * dpr;
+  this.el.height = 64 * dpr;
+  this.ctx.scale(dpr, dpr);
+  this.W = this.el.offsetWidth || 300;
+  this.H = 64;
+}
+Spark3.prototype.push = function(x, y, z) {
+  this.dataX.push(x); if (this.dataX.length > this.N) this.dataX.shift();
+  this.dataY.push(y); if (this.dataY.length > this.N) this.dataY.shift();
+  this.dataZ.push(z); if (this.dataZ.length > this.N) this.dataZ.shift();
+  this.draw();
+};
+Spark3.prototype.draw = function() {
+  var ctx = this.ctx, W = this.W, H = this.H;
+  ctx.clearRect(0, 0, W, H);
+
+  // Ortak min/max (tüm eksenler aynı skala)
+  var all = this.dataX.concat(this.dataY, this.dataZ);
+  if (all.length < 2) return;
+  var mn = Math.min.apply(null, all), mx = Math.max.apply(null, all);
+  var range = mx - mn || 0.001;
+
+  var self = this;
+  [this.dataX, this.dataY, this.dataZ].forEach(function(d, idx) {
+    if (d.length < 2) return;
+    var col = self.colors[idx];
+    var pts = d.map(function(v, i) {
+      return [(i / (d.length - 1)) * W, H - ((v - mn) / range) * (H - 8) - 4];
+    });
+    ctx.beginPath();
+    pts.forEach(function(p, i) { i === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1]); });
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 1.5;
+    ctx.lineJoin = 'round';
+    ctx.globalAlpha = 0.85;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  });
+};
+
+var sparkA, sparkG;
+
+function setBar(id, value, range) {
+  document.getElementById(id).style.width = Math.min(Math.abs(value) / range, 1) * 100 + '%';
+}
+function fmt(v) { return (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(3); }
+function gpsRow(label, val) {
+  return '<div class="gps-row"><span class="gps-label">' + label + '</span><span class="gps-val">' + val + '</span></div>';
+}
+
+function başlat() {
+  var status = document.getElementById('status');
+  status.textContent = 'Bağlanıyor...';
+  if (!window.DeviceMotionEvent) {
+    status.textContent = '❌ DeviceMotion desteklenmiyor.';
+    return;
+  }
+  if (typeof DeviceMotionEvent.requestPermission === 'function') {
+    DeviceMotionEvent.requestPermission().then(function(s) {
+      if (s === 'granted') bindMotion();
+      else status.textContent = '❌ İzin reddedildi.';
+    }).catch(function(e) { status.textContent = '❌ Hata: ' + e.message; });
+  } else {
+    bindMotion();
+  }
+  if (navigator.geolocation) {
+    navigator.geolocation.watchPosition(function(pos) {
+      var c = pos.coords;
+      document.getElementById('gps-content').innerHTML =
+        gpsRow('Enlem',      c.latitude.toFixed(6) + '°') +
+        gpsRow('Boylam',     c.longitude.toFixed(6) + '°') +
+        gpsRow('İrtifa',     c.altitude != null ? c.altitude.toFixed(1) + ' m' : '—') +
+        gpsRow('Hız',        c.speed != null ? (c.speed * 3.6).toFixed(1) + ' km/h' : '—') +
+        gpsRow('Hassasiyet', '±' + c.accuracy.toFixed(1) + ' m');
+    }, function(err) {
+      document.getElementById('gps-content').innerHTML =
+        '<div style="color:#4a4a6a;font-size:12px;font-family:monospace">GPS: ' + err.message + '</div>';
+    }, { enableHighAccuracy: true, maximumAge: 1000 });
+  }
+}
+
+function bindMotion() {
+  sparkA = new Spark3('ca', ['#00f5c4', '#00bfff', '#00ff88']);
+  sparkG = new Spark3('cg', ['#a78bfa', '#e879f9', '#f472b6']);
+
+  var gotData = false;
+  window.addEventListener('devicemotion', function(e) {
+    var a = e.accelerationIncludingGravity;
+    var r = e.rotationRate;
+
+    if (!gotData) {
+      gotData = true;
+      document.getElementById('start-screen').style.display = 'none';
+    }
+
+    if (a) {
+      var x = a.x || 0, y = a.y || 0, z = a.z || 0;
+      document.getElementById('ax').textContent = fmt(x);
+      document.getElementById('ay').textContent = fmt(y);
+      document.getElementById('az').textContent = fmt(z);
+      setBar('bax', x, 20); setBar('bay', y, 20); setBar('baz', z, 20);
+      var mag = Math.sqrt(x*x + y*y + z*z);
+      document.getElementById('amag').textContent = '|a| = ' + mag.toFixed(2) + ' m/s²';
+      sparkA.push(x, y, z);
+    }
+    if (r) {
+      var rx = r.alpha || 0, ry = r.beta || 0, rz = r.gamma || 0;
+      document.getElementById('gx').textContent = fmt(rx);
+      document.getElementById('gy').textContent = fmt(ry);
+      document.getElementById('gz').textContent = fmt(rz);
+      setBar('bgx', rx, 360); setBar('bgy', ry, 180); setBar('bgz', rz, 90);
+      sparkG.push(rx, ry, rz);
+    }
+  }, true);
+
+  setTimeout(function() {
+    if (!gotData) document.getElementById('status').textContent = '⚠️ Sensör verisi gelmiyor.';
+  }, 3000);
+}
+</script>
+</body>
+</html>
